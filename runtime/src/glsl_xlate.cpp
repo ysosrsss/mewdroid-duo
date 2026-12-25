@@ -16,14 +16,19 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <regex>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
+#include <unistd.h>
 
 extern "C" void w64_log(const char *fmt, ...);
+extern "C" char w64_userdir[1024];
 
 static std::once_flag g_init;
 
@@ -171,9 +176,54 @@ static EShLanguage stage_of(const std::string &src, int gl_type)
     return EShLangVertex;
 }
 
+/* What glslang and SPIRV-Cross make of a shader is kept in <user>/shaders-<version>: they need 5-20 ms for each of the game's, at
+ * every start and on the game thread. (The driver keeps what it compiles from them by itself.) A file is named after the text
+ * they are given, with all the changes above already in it, so a new or different change up there needs nothing here, nor does
+ * the menu's "Light effects". Raise the version when something below it changes: the versions or options of the two libraries,
+ * or what is done to their result. W64_NO_SHADER_CACHE=1 turns it off. (Keeping shaders is an idea from
+ * MaximilianoCortes/mewdroid-DS.) */
+enum { SHADERS_VERSION = 1 };
+static uint64_t fnv64(uint64_t h, const std::string &s) { for (unsigned char c : s) h = (h ^ c) * 0x100000001b3ull; return h; }
+static std::string shader_file(const std::string &src, int gl_type, int es_version)     /* "": not kept */
+{
+    static const std::string dir = [] {
+        std::string d = std::string(w64_userdir) + "/shaders-" + std::to_string(SHADERS_VERSION);
+        return getenv("W64_NO_SHADER_CACHE") || !w64_userdir[0] || (mkdir(d.c_str(), 0775) && errno != EEXIST) ? std::string() : d;
+    }();
+    if (dir.empty()) return dir;
+    uint64_t a = fnv64(0xcbf29ce484222325ull ^ (uint64_t)gl_type ^ (uint64_t)es_version << 32, src), b = fnv64(a * 31 + src.size(), src);
+    char name[40];
+    snprintf(name, sizeof name, "/%016llx%016llx", (unsigned long long)a, (unsigned long long)b);
+    return dir + name;
+}
+static char *shader_load(const std::string &fn)
+{
+    FILE *f = fn.empty() ? nullptr : fopen(fn.c_str(), "rb");
+    if (!f) return nullptr;
+    char *r = nullptr;
+    long n = fseek(f, 0, SEEK_END) ? -1 : ftell(f);
+    if (n > 1 && n < (1 << 24) && (r = (char *)malloc((size_t)n + 1))) {
+        rewind(f);
+        size_t got = fread(r, 1, (size_t)n, f);
+        r[got] = 0;
+        if (got != (size_t)n || r[n - 1] != '\n' || strncmp(r, "#version", 8)) { free(r); r = nullptr; }    /* cut short */
+    }
+    fclose(f);
+    return r;
+}
+static void shader_save(const std::string &fn, const std::string &text)
+{
+    if (fn.empty()) return;
+    std::string tmp = fn + ".tmp";
+    FILE *f = fopen(tmp.c_str(), "wb");
+    if (!f) return;
+    bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+    ok = !fclose(f) && ok;
+    if (!ok || rename(tmp.c_str(), fn.c_str())) unlink(tmp.c_str());
+}
+
 extern "C" char *w64_glsl_to_essl(const char *src_in, int gl_type, int es_version)
 {
-    std::call_once(g_init, [] { glslang::InitializeProcess(); });
     std::string src(src_in);
     /* glslang only emits OpenGL SPIR-V from #version 330 on; upgrade < 330 (150 core -> 330 core)
      * while preserving #version 430 core (e.g. cursor_latched.shader with std430 SSBOs). */
@@ -189,6 +239,9 @@ extern "C" char *w64_glsl_to_essl(const char *src_in, int gl_type, int es_versio
     if (light) light_effects(src, gl_type);
     no_work_for_nothing(src);
     rewrite_for_mali(src, gl_type);
+    const std::string kept = shader_file(src, gl_type, es_version);
+    if (char *known = shader_load(kept)) return known;
+    std::call_once(g_init, [] { glslang::InitializeProcess(); });
     EShLanguage st = stage_of(src, gl_type);
     glslang::TShader sh(st);
     const char *strs[] = { src.c_str() };
@@ -249,6 +302,7 @@ extern "C" char *w64_glsl_to_essl(const char *src_in, int gl_type, int es_versio
             if (std::regex_search(out, re_rem))
                 w64_log("[glsl-warn] remaining mat2x4 %s-varying in stage %#x after Mali rewrite!", vdir, gl_type);
         }
+        shader_save(kept, out);
         char *ret = (char *)malloc(out.size() + 1);
         memcpy(ret, out.c_str(), out.size() + 1);
         return ret;
