@@ -13,10 +13,13 @@
 #define F(n) { #n, offsetof(MewBuild, n) }
 static const struct { const char *name; size_t at; } fn[] = {
     F(malloc), F(jmp_malloc), F(realloc), F(free), F(jmp_free), F(strmap_find), F(memcmp), F(memmove), F(dxt5), F(tinfl), F(snd_gain), F(snd_mix),
-    F(tess_add), F(tess_run), F(tess_out), F(tess_mono), F(tess_sweep), F(tess_check), F(tess_cross) };
+    F(tess_add), F(tess_run), F(tess_out), F(tess_mono), F(tess_sweep), F(tess_check), F(tess_cross),
+    F(file_sum) };
 enum { N = sizeof fn / sizeof *fn };
 static uint64_t get(const MewBuild *b, int i) { return *(const uint64_t *)((const char *)b + fn[i].at); }
 static int bad;
+/* a build whose table has no address for a function: what the search finds is shown, not compared */
+static int listed(const MewBuild *b) { int n = 0; for (int i = 0; i < N; i++) n += get(b, i) != 0; return n; }
 static void check(int ok, const char *what, const char *who) { if (!ok) { bad++; printf("FAIL %s: %s\n", what, who); } }
 
 int main(int argc, char **argv)
@@ -36,17 +39,22 @@ int main(int argc, char **argv)
         const uint64_t base = 0x140000000ull + va;
         MewBuild got;
 
-        check(mew_find_natives(d + ra, rs, base, &got) == N, "all found", argv[a]);
-        for (int i = 0; i < N; i++) check(get(&got, i) == get(known, i), "same address as the table", fn[i].name);
-        check(!got.character_vt && !got.hooks[0], "nothing but these functions is filled in", argv[a]);
+        int extra = 0, all = mew_find_natives(d + ra, rs, base, &got);
+        for (int i = 0; i < N; i++) {
+            if (get(known, i)) check(get(&got, i) == get(known, i), "same address as the table", fn[i].name);
+            else if (get(&got, i)) { extra++; printf("%s: %s is not in the table, found at %#llx\n", argv[a], fn[i].name, (unsigned long long)get(&got, i)); }
+            else printf("%s: %s is not in the table and not found\n", argv[a], fn[i].name);
+        }
+        check(all == listed(known) + extra, "all found", argv[a]);
+        check(!got.character_vt && !got.hooks[0], "nothing but the host functions is filled in", argv[a]);
 
         /* another build: everything 0x1f50 further on, as in the report of issue #5 */
         uint8_t *t = malloc(rs + 0x4000); memset(t, 0xcc, rs + 0x4000); memcpy(t + 0x1f50, d + ra, rs);
-        check(mew_find_natives(t, rs + 0x4000, base, &got) == N, "all found when moved", argv[a]);
-        for (int i = 0; i < N; i++) check(get(&got, i) == get(known, i) + 0x1f50, "moved address", fn[i].name);
+        check(mew_find_natives(t, rs + 0x4000, base, &got) == all, "all found when moved", argv[a]);
+        for (int i = 0; i < N; i++) if (get(known, i)) check(get(&got, i) == get(known, i) + 0x1f50, "moved address", fn[i].name);
         free(t);
 
-        for (int i = 0; i < N; i++) {
+        for (int i = 0; i < N; i++) if (get(known, i)) {
             size_t o = (size_t)(get(known, i) - base);
             uint8_t *p = d + ra + o, keep = p[3];
             /* a function that is not the same code must not be taken for it */

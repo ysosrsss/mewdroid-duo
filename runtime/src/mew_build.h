@@ -15,7 +15,7 @@ typedef struct {
     uint64_t friends, statuses, campaign;
     unsigned menu, level, turn, house, grid, housecat, tactics;
     unsigned selection, prepared, result;
-    uint64_t dxt5, tinfl;
+    uint64_t dxt5, tinfl, file_sum;    /* hle_libs.c, gpak_sum.c */
     uint64_t malloc, jmp_malloc, realloc, free, jmp_free, strmap_find, memcmp, memmove, snd_gain, snd_mix;    /* w64_jit.c, install_natives */
     /* libtess2 (mew_tess.c): the two that are replaced, and five that show that it is the same version of it */
     uint64_t tess_add, tess_run, tess_out, tess_mono, tess_sweep, tess_check, tess_cross;
@@ -27,7 +27,7 @@ extern const MewBuild *mew_fast;
 const MewBuild *mew_identify(uint64_t base, uint32_t size, uint32_t entry_rva, uint32_t timestamp);
 /* Only the MEW_NATIVES native functions and the two sound hooks (null guards), found by their bytes in a build nobody has listed; 0 where
  * not sure. Returns how many of them. */
-enum { MEW_NATIVES = 19 };
+enum { MEW_NATIVES = 20 };
 int mew_find_natives(const uint8_t *text, size_t len, uint64_t va, MewBuild *out);
 /* The same for a whole Mewgenics.exe file: the listed build, or one with only what was found. NULL: not readable. */
 const MewBuild *mew_build_of(const uint8_t *exe, size_t len);

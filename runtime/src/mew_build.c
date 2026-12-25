@@ -14,7 +14,7 @@ const MewBuild mew_stable = {
     .friends = 0x1413c455e, .statuses = 0x1413c48b0, .campaign = 0x1413dac30,
     .menu = 0x222, .level = 0x4be, .turn = 0x855, .house = 0x446, .grid = 0x3ed, .housecat = 0x448, .tactics = 0x7c7,
     .selection = 0x3d8, .prepared = 0x3f8, .result = 0x1a8,
-    .dxt5 = 0x140a24760, .tinfl = 0x140b8ff30,
+    .dxt5 = 0x140a24760, .tinfl = 0x140b8ff30, .file_sum = 0x140949f90,
     .malloc = 0x140d6d1f8, .jmp_malloc = 0x140d4cb40, .realloc = 0x140d6d17c, .free = 0x140d6d140, .jmp_free = 0x140d4cb24,
     .strmap_find = 0x140124df0, .memcmp = 0x140dabee0, .memmove = 0x140dab860,
     .snd_gain = 0x140d8a1f0, .snd_mix = 0x140d8add0,

@@ -20,6 +20,7 @@
 #include "mew_dxt.h"
 
 void w64_add_override(uint64_t va, w64_fn fn, const char *name);
+void gpak_sum_init(void);
 
 _Static_assert(sizeof(tinfl_decompressor) <= 0x2af8, "host tinfl_decompressor must fit the guest's slot");
 _Static_assert(offsetof(tinfl_decompressor, m_check_adler32) == 0x1c, "m_check_adler32 offset");
@@ -47,4 +48,5 @@ void hle_libs_init(void)
 {
     if (mew_fast->dxt5) w64_add_override(mew_fast->dxt5, hle_dxt5_image, "DXT5 image compressor (stb_dxt)");
     if (mew_fast->tinfl) w64_add_override(mew_fast->tinfl, hle_tinfl_decompress, "tinfl_decompress (miniz)");
+    gpak_sum_init();
 }

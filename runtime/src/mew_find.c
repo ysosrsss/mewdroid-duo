@@ -36,6 +36,9 @@ static const struct { size_t at; uint32_t len, first; uint64_t hash; int nskip; 
       755, 812, 828, 895, 919, 938, 980, 1015, 1046, 1075, 1171, 1296, 1443, 1498, 1515, 1538 } },
     { offsetof(MewBuild, tess_cross), 1203, 0x245c8948, 0x25d57339beb0e447ull, 12, { 182, 222, 287, 298, 346, 450, 467,
       499, 853, 864, 1019, 1036 } },
+    /* the checksum of resources.gpak (gpak_sum.c); only seen in 1.1.21239 */
+    { offsetof(MewBuild, file_sum), 318, 0x245c8948, 0x168869dec3685129ull, 10, { 17, 36, 43, 95, 142, 180, 204, 219,
+      257, 265 } },
     /* the two null guards (w64_jit.c), not counted in the result. Found by ysosrsss in 1.1.21239; elsewhere they may be missing */
     { offsetof(MewBuild, hooks[MEW_MAKE_SOUND]), 590, 0x245c8948, 0x0e1b611b00ea1eadull, 16, { 43, 48, 81, 87, 96, 185, 217,
       312, 355, 388, 467, 483, 495, 511, 538, 551 } },
